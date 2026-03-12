@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+// 这一行是解决报错的关键！它告诉编译器：生成的代码属于 pb 包
+option go_package = "./pb";
+
+package music;
+
+// 请求：用户 ID 和 场景
+message RecommendRequest {
+    string user_id = 1;
+    string mood = 2;
+}
+
+// 歌曲模型
+message Song {
+    string title = 1;
+    string artist = 2;
+}
+
+// 响应：歌曲列表
+message RecommendResponse {
+    repeated Song songs = 1;
+}
+
+// 定义推荐服务
+service MusicRecommender {
+    rpc GetRecommendations (RecommendRequest) returns (RecommendResponse);
+}
