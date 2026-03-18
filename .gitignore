@@ -1,0 +1,18 @@
+# 忽略环境变量配置（极其重要，保护你的 API Key！）
+.env
+
+# 忽略本地数据库文件（不需要把几十MB的数据推上云端）
+*.db
+*.db-shm
+*.db-wal
+
+# 忽略导出的文本文件夹
+exports/
+
+# 忽略 Go 编译出来的可执行文件
+autonovel-go.exe
+autonovel-go
+
+# 忽略编辑器的缓存
+.idea/
+.vscode/

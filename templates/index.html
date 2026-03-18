@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AutoNovel-Go Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  </head>
+  <body class="bg-slate-50 text-slate-900">
+    <div id="app" class="min-h-screen">
+      <header class="border-b bg-white">
+        <div class="mx-auto max-w-7xl px-4 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500"></div>
+            <div>
+              <div class="text-lg font-semibold">AutoNovel-Go</div>
+              <div class="text-sm text-slate-500">Novel Dashboard</div>
+            </div>
+          </div>
+          <div class="text-sm text-slate-600">
+            <span class="font-medium">${ novels.length }</span> 本小说
+          </div>
+        </div>
+      </header>
+
+      <main class="mx-auto max-w-7xl px-4 py-6">
+        <!-- Stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="rounded-lg shadow-md bg-gradient-to-br from-slate-50 to-white border p-4">
+            <div class="text-xs text-slate-500">小说总数</div>
+            <div class="mt-1 text-2xl font-semibold">${ stats.total_novels }</div>
+          </div>
+          <div class="rounded-lg shadow-md bg-gradient-to-br from-purple-50 to-white border p-4">
+            <div class="text-xs text-purple-700/80">角色总数</div>
+            <div class="mt-1 text-2xl font-semibold text-purple-800">${ stats.total_characters }</div>
+          </div>
+          <div class="rounded-lg shadow-md bg-gradient-to-br from-indigo-50 to-white border p-4">
+            <div class="text-xs text-indigo-700/80">章节总数</div>
+            <div class="mt-1 text-2xl font-semibold text-indigo-800">${ stats.total_chapters }</div>
+          </div>
+          <div class="rounded-lg shadow-md bg-gradient-to-br from-amber-50 to-white border p-4">
+            <div class="text-xs text-amber-800/80">已生成总字数</div>
+            <div class="mt-1 text-2xl font-semibold text-amber-900">${ stats.total_words }</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-6">
+          <!-- Sidebar -->
+          <aside class="col-span-12 md:col-span-4 lg:col-span-3">
+            <div class="rounded-2xl border bg-white shadow-sm">
+              <div class="p-4 border-b flex items-center justify-between">
+                <div class="font-semibold">小说列表</div>
+                <button
+                  class="text-sm text-indigo-600 hover:text-indigo-700"
+                  @click="loadNovels"
+                  :disabled="loadingList"
+                >
+                  刷新
+                </button>
+              </div>
+              <div class="p-2">
+                <div v-if="loadingList" class="p-4 text-sm text-slate-500">加载中...</div>
+                <div v-else-if="novels.length === 0" class="p-4 text-sm text-slate-500">
+                  暂无小说数据
+                </div>
+                <button
+                  v-for="n in novels"
+                  :key="n.ID"
+                  class="w-full text-left p-3 rounded-xl hover:bg-slate-50 transition flex items-start gap-3"
+                  :class="selected && selected.ID === n.ID ? 'bg-indigo-50 ring-1 ring-indigo-200' : ''"
+                  @click="selectNovel(n.ID)"
+                >
+                  <div class="mt-0.5 h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center text-xs text-slate-600">
+                    ${ n.ID }
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-medium truncate">${ n.Title || '未命名' }</div>
+                    <div class="text-xs text-slate-500 truncate">
+                      ${ n.Genre || '未分类' }
+                      <span v-if="n.Status" class="ml-2">· ${ n.Status }</span>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main -->
+          <section class="col-span-12 md:col-span-8 lg:col-span-9 space-y-6">
+            <div class="rounded-2xl border bg-white shadow-sm">
+              <div class="p-6 border-b">
+                <div v-if="loadingDetail" class="text-sm text-slate-500">正在加载详情...</div>
+                <div v-else-if="!selected" class="text-sm text-slate-500">
+                  从左侧选择一本小说查看详情
+                </div>
+                <div v-else>
+                  <div class="flex items-start justify-between gap-4">
+                    <div class="min-w-0">
+                      <div class="text-2xl font-semibold leading-tight">
+                        ${ selected.Title }
+                      </div>
+                      <div class="mt-1 text-sm text-slate-600">
+                        <span class="inline-flex items-center gap-2">
+                          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${ selected.Genre || '未分类' }</span>
+                          <span v-if="selected.TargetStyle" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                            ${ selected.TargetStyle }
+                          </span>
+                          <span v-if="selected.Status" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                            ${ selected.Status }
+                          </span>
+                        </span>
+                        <button
+                          @click="exportNovel(selected.ID)"
+                          class="ml-4 px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 shadow"
+                        >
+                          📥 一键导出 TXT
+                        </button>
+                      </div>
+                    </div>
+                    <div class="text-right text-xs text-slate-500 whitespace-nowrap">
+                      <div>ID: ${ selected.ID }</div>
+                      <div v-if="selected.CreatedAt">创建：${ fmtTime(selected.CreatedAt) }</div>
+                    </div>
+                  </div>
+                  <div class="mt-5">
+                    <div class="text-sm font-semibold text-slate-900 mb-2">世界观设定</div>
+                    <div class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                      ${ selected.WorldSetting || '（空）' }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Characters -->
+            <div class="rounded-2xl border bg-white shadow-sm">
+              <div class="p-4 border-b flex items-center justify-between">
+                <div class="font-semibold">主要角色</div>
+                <div class="text-xs text-slate-500">${ selected ? (selected.Characters?.length || 0) : 0 } 个</div>
+              </div>
+              <div class="p-4">
+                <div v-if="!selected" class="text-sm text-slate-500">请选择小说</div>
+                <div v-else-if="!selected.Characters || selected.Characters.length === 0" class="text-sm text-slate-500">
+                  暂无角色
+                </div>
+                <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  <div
+                    v-for="ch in selected.Characters"
+                    :key="ch.ID"
+                    class="rounded-2xl border bg-slate-50 p-4"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="font-semibold truncate">${ ch.Name }</div>
+                      <div v-if="ch.Role" class="text-xs px-2 py-0.5 rounded-full bg-white border text-slate-700">
+                        ${ ch.Role }
+                      </div>
+                    </div>
+                    <div class="mt-2 text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                      ${ ch.Profile || '（空）' }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chapters -->
+            <div class="rounded-2xl border bg-white shadow-sm">
+              <div class="p-4 border-b flex items-center justify-between">
+                <div class="font-semibold">章节列表</div>
+                <div class="text-xs text-slate-500">${ selected ? (selected.Chapters?.length || 0) : 0 } 章</div>
+              </div>
+              <div class="p-4">
+                <div v-if="!selected" class="text-sm text-slate-500">请选择小说</div>
+                <div v-else-if="!selected.Chapters || selected.Chapters.length === 0" class="text-sm text-slate-500">
+                  暂无章节
+                </div>
+                <div v-else class="space-y-3">
+                  <div
+                    v-for="cp in selected.Chapters"
+                    :key="cp.ID"
+                    class="flex items-start gap-3 rounded-2xl border p-4 hover:bg-slate-50 transition"
+                  >
+                    <div class="mt-0.5 h-9 w-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm font-semibold">
+                      ${ cp.Number }
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="font-medium truncate">${ cp.Title }</div>
+                        <div class="flex items-center gap-2">
+                          <span
+                            class="text-xs px-2 py-0.5 rounded-full border"
+                            :class="statusClass(cp.Status)"
+                          >
+                            ${ cp.Status || 'unknown' }
+                          </span>
+                          <button
+                            class="text-xs px-3 py-1 rounded-full border transition"
+                            :class="cp.Status === 'generated' ? 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200' : 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600'"
+                            :disabled="generating[cp.ID] === true"
+                            @click="cp.Status === 'generated' ? viewContent(cp) : generateChapter(cp)"
+                          >
+                            <span v-if="generating[cp.ID] === true">生成中...</span>
+                            <span v-else>
+                              <span v-if="cp.Status === 'generated'">查看正文</span>
+                              <span v-else>🚀 生成本章</span>
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                      <div v-if="cp.Summary" class="mt-1 text-sm text-slate-600 line-clamp-2">
+                        ${ cp.Summary }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="selected" class="mt-4 text-center">
+                  <button
+                    @click="extendOutline(selected.ID)"
+                    :disabled="extending"
+                    class="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <span v-if="extending">大纲推演中，请稍候...</span>
+                    <span v-else>➕ 根据当前剧情，续写后续 10 章大纲</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Content Modal -->
+      <div
+        v-if="contentModal.open"
+        class="fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4"
+        @click.self="contentModal.open = false"
+      >
+        <div class="w-full max-w-4xl rounded-2xl bg-white shadow-xl border">
+          <div class="p-4 border-b flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <div class="font-semibold truncate">${ contentModal.title }</div>
+              <div class="text-xs text-slate-500 mt-1">字数：${ contentModal.wordCount }</div>
+            </div>
+            <button class="px-3 py-1.5 rounded-xl border hover:bg-slate-50" @click="contentModal.open = false">
+              关闭
+            </button>
+          </div>
+          <div class="p-5 max-h-[70vh] overflow-auto">
+            <div class="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+              ${ contentModal.content || '（暂无正文）' }
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const { createApp } = Vue;
+
+      createApp({
+        compilerOptions: {
+          delimiters: ["${", "}"],
+        },
+        data() {
+          return {
+            novels: [],
+            selected: null,
+            loadingList: false,
+            loadingDetail: false,
+            generating: {},
+            extending: false,
+            stats: { total_novels: 0, total_characters: 0, total_chapters: 0, total_words: 0 },
+            contentModal: {
+              open: false,
+              title: "",
+              content: "",
+              wordCount: 0,
+            },
+          };
+        },
+        methods: {
+          async fetchStats() {
+            const res = await fetch("/api/stats");
+            if (!res.ok) return;
+            this.stats = await res.json();
+          },
+          async loadNovels() {
+            this.loadingList = true;
+            try {
+              const res = await fetch("/api/novels");
+              this.novels = await res.json();
+              if (!this.selected && this.novels.length > 0) {
+                await this.selectNovel(this.novels[0].ID);
+              }
+            } finally {
+              this.loadingList = false;
+            }
+          },
+          async selectNovel(id) {
+            this.loadingDetail = true;
+            try {
+              const res = await fetch(`/api/novels/${id}`);
+              this.selected = await res.json();
+            } finally {
+              this.loadingDetail = false;
+            }
+          },
+          viewContent(cp) {
+            this.contentModal.title = `第 ${cp.Number} 章 · ${cp.Title}`;
+            this.contentModal.content = cp.Content || "";
+            this.contentModal.wordCount = cp.WordCount || 0;
+            this.contentModal.open = true;
+          },
+          async generateChapter(cp) {
+            if (!cp || !cp.ID) return;
+            this.generating[cp.ID] = true;
+            try {
+              const res = await fetch(`/api/chapters/${cp.ID}/generate`, { method: "POST" });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                const msg = data && data.error ? data.error : "生成失败";
+                alert(msg);
+                return;
+              }
+              if (this.selected && this.selected.ID) {
+                await this.selectNovel(this.selected.ID);
+              }
+              await this.fetchStats();
+            } finally {
+              this.generating[cp.ID] = false;
+            }
+          },
+          async extendOutline(novelID) {
+            if (!novelID) return;
+            this.extending = true;
+            try {
+              const res = await fetch(`/api/novels/${novelID}/extend`, { method: "POST" });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                const msg = data && data.error ? data.error : "续写大纲失败";
+                alert(msg);
+                return;
+              }
+              await this.selectNovel(novelID);
+            } finally {
+              this.extending = false;
+            }
+          },
+          exportNovel(id) {
+            if (!id) return;
+            window.open(`/api/novels/${id}/export`, "_blank");
+          },
+          fmtTime(s) {
+            // GORM default: RFC3339 string in JSON
+            try {
+              return new Date(s).toLocaleString();
+            } catch {
+              return s;
+            }
+          },
+          statusClass(status) {
+            const s = (status || "").toLowerCase();
+            if (s === "published") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+            if (s === "generated") return "bg-indigo-50 text-indigo-700 border-indigo-200";
+            if (s === "pending") return "bg-amber-50 text-amber-700 border-amber-200";
+            if (s === "failed") return "bg-rose-50 text-rose-700 border-rose-200";
+            return "bg-slate-50 text-slate-700 border-slate-200";
+          },
+        },
+        mounted() {
+          this.loadNovels();
+          this.fetchStats();
+        },
+      }).mount("#app");
+    </script>
+  </body>
+</html>
+
